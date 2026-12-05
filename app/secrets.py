@@ -1,6 +1,6 @@
 import sqlite3
 from contextlib import closing
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import wraps
 
 from app.crypto import decrypt_dek, decrypt_secret, encrypt_dek, encrypt_secret, generate_dek
@@ -21,6 +21,12 @@ class SecretMetadata:
     name: str
     version: int
     created_at: str
+
+
+@dataclass(frozen=True)
+class SecretValue:
+    value: str = field(repr=False)
+    version: int
 
 
 def requires_unsealed(method):
@@ -74,14 +80,18 @@ class SecretService:
     def update(self, name: str, value: str) -> SecretMetadata:
         return self._write(name, value, create=False)
 
-    @requires_unsealed
     def get(self, name: str, version: int | None = None) -> str:
+        return self.get_versioned(name, version).value
+
+    @requires_unsealed
+    def get_versioned(self, name: str, version: int | None = None) -> SecretValue:
         kek = self.vault.require_kek()
         record: SecretRecord | None = get_secret(self.vault.db_path, name, version)
         if record is None:
             raise SecretNotFoundError("Secret not found")
         dek = decrypt_dek(record.encrypted_dek, kek, record.name, record.version)
-        return decrypt_secret(record.encrypted_secret, dek, record.name, record.version)
+        value = decrypt_secret(record.encrypted_secret, dek, record.name, record.version)
+        return SecretValue(value, record.version)
 
     @requires_unsealed
     def list_metadata(self) -> list[SecretMetadata]:

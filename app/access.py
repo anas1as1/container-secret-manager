@@ -5,12 +5,13 @@ import sqlite3
 from contextlib import closing
 
 from app.database import validate_identity
-from app.secrets import SecretNotFoundError, SecretService
+from app.secrets import SecretNotFoundError, SecretService, SecretValue
 from app.state import SealedError, VaultState
 
 
 SERVICE_ID_PATTERN = re.compile(r"[a-z][a-z0-9_-]{0,63}")
 REQUEST_ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}")
+MAX_AUDIT_LIMIT = 100
 
 
 class AccessDeniedError(Exception):
@@ -59,6 +60,39 @@ class AccessService:
                         "VALUES (?, ?, 'read')", (service_id, secret_name)
                     )
 
+    def revoke_read(self, service_id: str, secret_name: str) -> None:
+        with self.vault.secret_operation():
+            _validate_service_id(service_id)
+            validate_identity(secret_name, 1)
+            with closing(sqlite3.connect(self.vault.db_path)) as conn, conn:
+                deleted = conn.execute(
+                    "DELETE FROM access_policies WHERE service_id = ? AND secret_name = ? AND action = 'read'",
+                    (service_id, secret_name),
+                )
+                if deleted.rowcount == 0:
+                    raise LookupError("Policy not found")
+
+    def _list(self, sql, params=()):
+        with closing(sqlite3.connect(self.vault.db_path)) as conn:
+            conn.row_factory = sqlite3.Row
+            return [dict(row) for row in conn.execute(sql, params)]
+
+    def list_services(self):
+        return self._list("SELECT service_id FROM services ORDER BY service_id")
+
+    def list_policies(self):
+        return self._list(
+            "SELECT service_id, secret_name, action FROM access_policies ORDER BY service_id, secret_name"
+        )
+
+    def list_audit(self, limit: int):
+        if type(limit) is not int or not 1 <= limit <= MAX_AUDIT_LIMIT:
+            raise ValueError("Invalid audit limit")
+        return self._list(
+            "SELECT occurred_at, service_id, secret_name, action, result, reason, request_id "
+            "FROM audit_log ORDER BY id DESC LIMIT ?", (limit,),
+        )
+
     def _audit(self, service_id: str, name: str, request_id: str,
                result: str, reason: str) -> None:
         with closing(sqlite3.connect(self.vault.db_path)) as conn:
@@ -70,7 +104,9 @@ class AccessService:
                     (service_id, name, result, reason, request_id),
                 )
 
-    def read(self, service_id: str, name: str, request_id: str) -> str:
+    def read(
+        self, service_id: str, name: str, request_id: str, *, with_version: bool = False
+    ) -> str | SecretValue:
         """Read for an already authenticated identity and record the outcome.
 
         Identity and request ID must come from a trusted integration, not a client
@@ -94,7 +130,7 @@ class AccessService:
                     self._audit(service_id, name, request_id, "denied", reason)
                     raise AccessDeniedError("Access denied")
                 try:
-                    value = self.secrets.get(name)
+                    secret = self.secrets.get_versioned(name)
                 except SecretNotFoundError:
                     self._audit(service_id, name, request_id, "error", "not_found")
                     raise
@@ -102,7 +138,7 @@ class AccessService:
                     self._audit(service_id, name, request_id, "error", "read_failed")
                     raise
                 self._audit(service_id, name, request_id, "allowed", "ok")
-                return value
+                return secret if with_version else secret.value
         except SealedError:
             self._audit(service_id, name, request_id, "denied", "sealed")
             raise

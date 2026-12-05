@@ -1,0 +1,27 @@
+# Use together with compose.isolation.yaml.
+x-client: &client
+  image: csm-delivery-client
+  build:
+    context: ./client
+  user: "${CSM_CLIENT_UID:-1000}:${CSM_CLIENT_GID:-1000}"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  networks: [frontend]
+  depends_on: [gateway]
+  tmpfs:
+    - "/run/secrets:rw,noexec,nosuid,nodev,size=128k,uid=${CSM_CLIENT_UID:-1000},gid=${CSM_CLIENT_GID:-1000},mode=0700"
+
+services:
+  authorized-client:
+    <<: *client
+    volumes:
+      - ./local/pki/ca.crt:/pki/ca.crt:ro
+      - ./local/pki/clients/shop-client/shop-client.crt:/pki/client.crt:ro
+      - ./local/pki/clients/shop-client/shop-client.key:/pki/client.key:ro
+  unauthorized-client:
+    <<: *client
+    volumes:
+      - ./local/pki/ca.crt:/pki/ca.crt:ro
+      - ./local/pki/clients/other-client/other-client.crt:/pki/client.crt:ro
+      - ./local/pki/clients/other-client/other-client.key:/pki/client.key:ro

@@ -1,0 +1,1 @@
+"""Container Secret Manager client."""

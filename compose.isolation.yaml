@@ -1,0 +1,75 @@
+name: csm-isolation
+
+services:
+  manager:
+    build:
+      context: .
+      dockerfile: Dockerfile.manager
+    image: csm-isolation-manager
+    environment:
+      CSM_DB_PATH: /var/lib/csm/secrets.db
+      CSM_ADMIN_SOCKET: /run/csm-admin/admin.sock
+      CSM_TRUSTED_GATEWAY_IP: ${CSM_GATEWAY_IP:-172.30.251.2}
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health/live', timeout=2).close()"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+    networks:
+      - backend
+    volumes:
+      - manager-data:/var/lib/csm
+
+  gateway:
+    image: nginx:1.27-alpine
+    entrypoint: ["nginx", "-g", "daemon off;"]
+    depends_on:
+      manager:
+        condition: service_healthy
+    networks:
+      frontend: {}
+      backend:
+        ipv4_address: ${CSM_GATEWAY_IP:-172.30.251.2}
+    volumes:
+      - type: bind
+        source: ./gateway/nginx.conf
+        target: /etc/nginx/nginx.conf
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./local/pki/server/gateway.crt
+        target: /etc/nginx/pki/gateway.crt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./local/pki/server/gateway.key
+        target: /etc/nginx/pki/gateway.key
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./local/pki/ca.crt
+        target: /etc/nginx/pki/ca.crt
+        read_only: true
+        bind:
+          create_host_path: false
+
+networks:
+  frontend:
+    driver: bridge
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+  backend:
+    driver: bridge
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+    ipam:
+      config:
+        - subnet: ${CSM_BACKEND_SUBNET:-172.30.251.0/29}
+
+volumes:
+  manager-data:

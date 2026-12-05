@@ -2,16 +2,33 @@
 import os
 import sqlite3
 
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
+from ipaddress import IPv4Address, IPv4Network
 from pathlib import Path
+from uuid import uuid4
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from app.state import VaultState
+from app.access import AccessDeniedError, AccessService, SERVICE_ID_PATTERN
+from app.admin import AdminCommands, admin_socket
+from app.crypto import DecryptionError
+from app.database import validate_identity
+from app.secrets import SecretNotFoundError
+from app.state import SealedError, VaultState
 
 
-def create_app(vault: VaultState | None = None) -> FastAPI:
+def create_app(
+    vault: VaultState | None = None,
+    *,
+    trusted_gateway_ip: str | None = None,
+    admin_socket_path: str | Path | None = None,
+) -> FastAPI:
+    if trusted_gateway_ip is not None:
+        gateway_ip = IPv4Address(trusted_gateway_ip)
+        private_ranges = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
+        if not any(gateway_ip in IPv4Network(network) for network in private_ranges):
+            raise ValueError("Trusted gateway address must be a private IPv4 address")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -26,8 +43,14 @@ def create_app(vault: VaultState | None = None) -> FastAPI:
 
             app.state.vault = VaultState(db_path)
 
+        app.state.access = AccessService(app.state.vault)
+        admin = (
+            admin_socket(Path(admin_socket_path), AdminCommands(app.state.access))
+            if admin_socket_path is not None else nullcontext()
+        )
         try:
-            yield
+            async with admin:
+                yield
         finally:
             app.state.vault.seal()
 
@@ -37,6 +60,42 @@ def create_app(vault: VaultState | None = None) -> FastAPI:
         version="0.1.0",
         lifespan=lifespan
     )
+
+    if trusted_gateway_ip is not None:
+        @app.get("/v1/secrets/{name}", include_in_schema=False)
+        def read_secret(name: str, request: Request):
+            headers = {"Cache-Control": "no-store"}
+            peer = request.client
+            identities = request.headers.getlist("x-csm-service-id")
+            # Uvicorn must pass the TCP peer unchanged. Forwarded headers are disabled.
+            if (
+                peer is None or peer.host != str(gateway_ip)
+                or "x-forwarded-for" in request.headers
+                or len(identities) != 1 or not SERVICE_ID_PATTERN.fullmatch(identities[0])
+            ):
+                return JSONResponse({"detail": "Access denied"}, 403, headers)
+
+            try:
+                validate_identity(name, 1)
+            except ValueError:
+                return JSONResponse({"detail": "Invalid secret name"}, 400, headers)
+
+            access = request.app.state.access
+            try:
+                secret = access.read(identities[0], name, uuid4().hex, with_version=True)
+            except AccessDeniedError:
+                return JSONResponse({"detail": "Access denied"}, 403, headers)
+            except SecretNotFoundError:
+                return JSONResponse({"detail": "Secret not found"}, 404, headers)
+            except SealedError:
+                return JSONResponse({"detail": "Vault is closed"}, 503, headers)
+            except (sqlite3.Error, DecryptionError, ValueError, TypeError):
+                return JSONResponse({"detail": "Secret unavailable"}, 500, headers)
+
+            return JSONResponse(
+                {"name": name, "value": secret.value, "version": secret.version},
+                headers=headers,
+            )
 
     @app.get("/diagnostics/identity", include_in_schema=False)
     def diagnostic_identity(request: Request):
@@ -88,4 +147,7 @@ def create_app(vault: VaultState | None = None) -> FastAPI:
     return app
 
 
-app = create_app()
+app = create_app(
+    trusted_gateway_ip=os.getenv("CSM_TRUSTED_GATEWAY_IP"),
+    admin_socket_path=os.getenv("CSM_ADMIN_SOCKET"),
+)
