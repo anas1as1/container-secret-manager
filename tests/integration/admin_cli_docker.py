@@ -7,6 +7,7 @@ import pty
 from secrets import token_hex
 import select
 import subprocess
+import termios
 import time
 
 from secret_api_docker import ROOT, check_images, client, keypair, require
@@ -29,6 +30,11 @@ def interactive(args, inputs, *, env=ENV):
     """Wait for each getpass prompt before supplying input through an allocated TTY."""
     master, slave = pty.openpty()
     try:
+        # Disable echo before spawning. Some prompts can appear just before
+        # the child changes terminal settings.
+        attributes = termios.tcgetattr(slave)
+        attributes[3] &= ~termios.ECHO
+        termios.tcsetattr(slave, termios.TCSANOW, attributes)
         process = subprocess.Popen(args, cwd=ROOT, env=env, stdin=slave, stdout=slave, stderr=slave)
     finally:
         os.close(slave)

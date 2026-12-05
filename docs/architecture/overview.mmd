@@ -1,0 +1,47 @@
+---
+config:
+  theme: base
+  themeVariables:
+    background: "#ffffff"
+    primaryColor: "#ffffff"
+    primaryBorderColor: "#242424"
+    primaryTextColor: "#111111"
+    lineColor: "#303030"
+    clusterBkg: "#f7f7f7"
+    clusterBorder: "#303030"
+    fontFamily: "Arial, DejaVu Sans, sans-serif"
+  flowchart:
+    htmlLabels: false
+---
+flowchart TB
+    admin["Администратор"]
+    subgraph managerBox["Контейнер Manager"]
+      cli["Локальный CLI"]
+      uds["Unix-сокет 0600"]
+      manager["FastAPI Manager<br/>ACL, шифрование, аудит"]
+      sqlite[("SQLite<br/>постоянный том")]
+      cli --> uds --> manager
+      manager <-->|"шифротекст и метаданные"| sqlite
+    end
+    admin -->|"docker compose exec"| cli
+    gateway["NGINX Gateway<br/>проверка X.509 и service ID"]
+    subgraph allowedBox["authorized-client"]
+      shop["shop-client"]
+      tmp1[("Свой tmpfs<br/>db_password 0600")]
+      shop -->|"доставка и чтение"| tmp1
+    end
+    subgraph deniedBox["unauthorized-client"]
+      other["other-client"]
+      tmp2[("Свой tmpfs<br/>без файла при отказе")]
+    end
+    subgraph postgresBox["postgres-demo"]
+      pg["PostgreSQL"]
+      data[("Данные PostgreSQL<br/>постоянный том")]
+      pg <--> data
+    end
+    gateway <-->|"frontend · mTLS, 200"| shop
+    gateway <-->|"frontend · mTLS, 403"| other
+    gateway <-->|"backend · HTTP, service ID"| manager
+    shop <-->|"database · SCRAM, без TLS"| pg
+    classDef denied fill:#f9eeee,stroke:#242424,color:#111111
+    class tmp2 denied

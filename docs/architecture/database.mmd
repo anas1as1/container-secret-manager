@@ -1,0 +1,48 @@
+---
+config:
+  theme: base
+  themeVariables:
+    background: "#ffffff"
+    primaryColor: "#ffffff"
+    primaryBorderColor: "#242424"
+    primaryTextColor: "#111111"
+    lineColor: "#303030"
+    fontFamily: "Arial, DejaVu Sans, sans-serif"
+---
+erDiagram
+    SERVICES ||--o{ ACCESS_POLICIES : "физический FK"
+    SERVICES {
+      TEXT service_id PK
+    }
+    ACCESS_POLICIES {
+      TEXT service_id PK, FK
+      TEXT secret_name PK
+      TEXT action PK "read"
+    }
+    SECRET_VERSIONS {
+      TEXT name PK
+      INTEGER version PK
+      BLOB secret_nonce
+      BLOB secret_ciphertext
+      BLOB dek_nonce
+      BLOB dek_ciphertext
+      TEXT created_at
+    }
+    SYSTEM_METADATA {
+      INTEGER id PK "одна строка"
+      BLOB salt
+      INTEGER kdf_iterations
+      BLOB verifier_nonce
+      BLOB verifier_ciphertext
+      TEXT created_at
+    }
+    AUDIT_LOG {
+      INTEGER id PK
+      TEXT occurred_at
+      TEXT service_id
+      TEXT secret_name
+      TEXT action
+      TEXT result
+      TEXT reason
+      TEXT request_id
+    }

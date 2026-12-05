@@ -1,0 +1,39 @@
+---
+config:
+  theme: base
+  themeVariables:
+    background: "#ffffff"
+    primaryColor: "#ffffff"
+    primaryBorderColor: "#242424"
+    primaryTextColor: "#111111"
+    lineColor: "#303030"
+    fontFamily: "Arial, DejaVu Sans, sans-serif"
+  flowchart:
+    htmlLabels: false
+---
+flowchart LR
+    password["Мастер-пароль"]
+    salt["Случайная соль<br/>16 байт"]
+    pbkdf["PBKDF2-HMAC-SHA256<br/>600 000 итераций"]
+    kek["KEK · 32 байта<br/>только в памяти"]
+    password --> pbkdf
+    salt --> pbkdf --> kek
+    secret["Значение секрета"]
+    dek["Случайный DEK<br/>32 байта на версию"]
+    meta["AAD<br/>назначение, имя, версия"]
+    encrypt["AES-256-GCM: значение<br/>ключ DEK, свой nonce"]
+    wrap["AES-256-GCM: обёртка DEK<br/>ключ KEK, свой nonce"]
+    marker["AES-256-GCM: проверочный маркер<br/>ключ KEK, отдельный nonce и AAD"]
+    secret --> encrypt
+    dek --> encrypt
+    dek --> wrap
+    kek --> wrap
+    kek --> marker
+    meta --> encrypt
+    meta --> wrap
+    a[("SQLite · secret_versions<br/>шифротекст, обёрнутый DEK,<br/>nonce, теги и метаданные")]
+    b[("SQLite · system_metadata<br/>соль, итерации и шифротекст маркера")]
+    encrypt --> a
+    wrap --> a
+    salt --> b
+    marker --> b

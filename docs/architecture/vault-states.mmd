@@ -1,0 +1,30 @@
+---
+config:
+  theme: base
+  themeVariables:
+    background: "#ffffff"
+    primaryColor: "#ffffff"
+    primaryBorderColor: "#242424"
+    primaryTextColor: "#111111"
+    lineColor: "#303030"
+    fontFamily: "Arial, DejaVu Sans, sans-serif"
+---
+stateDiagram-v2
+    direction TB
+    state "UNINITIALIZED" as U
+    state "SEALED" as S
+    state "UNSEALED" as O
+    [*] --> U: запуск без метаданных
+    [*] --> S: запуск с метаданными
+    U --> S: Initialize сохраняет проверочный маркер
+    S --> O: Unseal с верным мастер-паролем
+    S --> S: неверный пароль или перезапуск
+    O --> S: Seal или перезапуск
+    note right of O
+      Разрешены операции с секретами.
+      Чтение дополнительно проверяет ACL.
+    end note
+    note left of S
+      Хранилище закрыто.
+      Новая выдача возвращает HTTP 503.
+    end note

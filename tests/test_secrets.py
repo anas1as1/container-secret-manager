@@ -55,6 +55,20 @@ def test_delete_removes_all_versions(service):
         service.delete("DB_PASSWORD")
 
 
+def test_equal_values_have_distinct_envelopes(service):
+    name = "DB_PASSWORD"
+    value = "same-test-value"
+    service.create(name, value)
+    service.update(name, value)
+    first, second = [get_secret(service.vault.db_path, name, version) for version in (1, 2)]
+    kek = service.vault.require_kek()
+    assert decrypt_dek(first.encrypted_dek, kek, name, 1) != decrypt_dek(second.encrypted_dek, kek, name, 2)
+    assert first.encrypted_secret.nonce != second.encrypted_secret.nonce
+    assert first.encrypted_dek.nonce != second.encrypted_dek.nonce
+    assert first.encrypted_secret.ciphertext != second.encrypted_secret.ciphertext
+    assert service.get(name, 1) == service.get(name, 2) == value
+
+
 def test_conflicts_missing_and_validation(service):
     service.create("DB_PASSWORD", "value")
     with pytest.raises(SecretAlreadyExistsError):

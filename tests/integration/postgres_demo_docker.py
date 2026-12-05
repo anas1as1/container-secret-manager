@@ -172,6 +172,13 @@ def check_stream(args, markers, label):
 
 
 def verify_storage(manager, gateway, postgres, containers, markers):
+    tracked = run("git", "ls-files", "-z", check=False)
+    if tracked.returncode == 0:
+        for path in tracked.stdout.split(b"\0"):
+            source = ROOT / os.fsdecode(path)
+            if path and source.is_file() and not source.is_symlink():
+                check_bytes(source.read_bytes(), markers, "tracked Git files")
+        print("J: active random markers absent from tracked Git files.")
     for identity, path in [(manager, "/var/lib/csm"), (postgres, "/var/lib/postgresql/data")]:
         check_stream(["docker", "cp", f"{identity}:{path}/.", "-"], markers, "database volume")
     for identity in [manager, gateway, postgres, *containers]:

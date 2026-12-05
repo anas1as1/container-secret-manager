@@ -1,0 +1,90 @@
+{
+  "p95": "nearest-rank",
+  "http": {
+    "primary": {
+      "secret_bytes": 32,
+      "warmups": 10,
+      "requests": 100,
+      "ok": 100,
+      "errors": 0,
+      "success_percent": 100.0,
+      "min_ms": 24.719004,
+      "max_ms": 83.227411,
+      "mean_ms": 35.28809158,
+      "median_ms": 33.7839545,
+      "p95_ms": 43.809006
+    },
+    "size_32": {
+      "secret_bytes": 32,
+      "warmups": 10,
+      "requests": 30,
+      "ok": 30,
+      "errors": 0,
+      "success_percent": 100.0,
+      "min_ms": 25.304304,
+      "max_ms": 57.689207,
+      "mean_ms": 34.57828466666666,
+      "median_ms": 33.700305,
+      "p95_ms": 51.199906
+    },
+    "size_256": {
+      "secret_bytes": 256,
+      "warmups": 10,
+      "requests": 30,
+      "ok": 30,
+      "errors": 0,
+      "success_percent": 100.0,
+      "min_ms": 24.052403,
+      "max_ms": 49.681807,
+      "mean_ms": 31.631130866666666,
+      "median_ms": 30.296954,
+      "p95_ms": 42.292706
+    },
+    "size_1024": {
+      "secret_bytes": 1024,
+      "warmups": 10,
+      "requests": 30,
+      "ok": 30,
+      "errors": 0,
+      "success_percent": 100.0,
+      "min_ms": 25.6485,
+      "max_ms": 51.499199,
+      "mean_ms": 31.93848,
+      "median_ms": 30.3429,
+      "p95_ms": 43.6609
+    },
+    "size_8192": {
+      "secret_bytes": 8192,
+      "warmups": 10,
+      "requests": 30,
+      "ok": 30,
+      "errors": 0,
+      "success_percent": 100.0,
+      "min_ms": 25.6275,
+      "max_ms": 45.0161,
+      "mean_ms": 31.01903636666667,
+      "median_ms": 29.65155,
+      "p95_ms": 39.541499
+    }
+  },
+  "crypto": {
+    "derive_kek": {
+      "samples": 30,
+      "warmups": 3,
+      "min_ms": 211.683397,
+      "max_ms": 321.405568,
+      "mean_ms": 236.70350836666668,
+      "median_ms": 226.3451525,
+      "p95_ms": 296.864578
+    },
+    "unseal": {
+      "samples": 30,
+      "warmups": 3,
+      "min_ms": 210.712883,
+      "max_ms": 280.180082,
+      "mean_ms": 221.9155708,
+      "median_ms": 218.046833,
+      "p95_ms": 253.520594
+    }
+  }
+}

@@ -124,7 +124,8 @@ def test_wrong_kek_rejected(keys):
         )
 
 
-def test_modified_ciphertext_rejected(keys):
+@pytest.mark.parametrize("field", ["ciphertext", "nonce"])
+def test_modified_envelope_rejected(keys, field):
     salt, kek, dek = keys
 
     encrypted = encrypt_secret(
@@ -134,12 +135,12 @@ def test_modified_ciphertext_rejected(keys):
         1
     )
 
-    modified = bytearray(encrypted.ciphertext)
+    modified = bytearray(getattr(encrypted, field))
     modified[0] ^= 1
 
     tampered = EncryptedData(
-        nonce=encrypted.nonce,
-        ciphertext=bytes(modified)
+        nonce=bytes(modified) if field == "nonce" else encrypted.nonce,
+        ciphertext=bytes(modified) if field == "ciphertext" else encrypted.ciphertext,
     )
 
     with pytest.raises(DecryptionError):
@@ -223,6 +224,7 @@ def test_nonce_is_different_for_each_encryption(keys):
     )
 
     assert first.nonce != second.nonce
+    assert first.ciphertext != second.ciphertext
 
 
 def test_empty_secret_rejected(keys):

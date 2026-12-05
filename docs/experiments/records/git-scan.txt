@@ -1,0 +1,8 @@
+Git scan scope: 9 commits, 78 historical path/blob pairs, 54 tracked and 35 nonignored untracked files.
+Gitleaks git: 0 findings
+Gitleaks dir: 0 findings
+local/pki/ca.key
+.env
+local/diagnostics/test.log
+data/demo/PG_VERSION
+test.sqlite3
