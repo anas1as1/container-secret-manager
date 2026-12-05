@@ -1,0 +1,9 @@
+name: csm-isolation
+
+# These layers are shared with the targeted regression scenarios. Compose
+# merges them into one model with five services and the existing volume names.
+include:
+  - path:
+      - compose.isolation.yaml
+      - compose.client.yaml
+      - compose.postgres.yaml

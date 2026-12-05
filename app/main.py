@@ -14,7 +14,7 @@ from app.access import AccessDeniedError, AccessService, SERVICE_ID_PATTERN
 from app.admin import AdminCommands, admin_socket
 from app.crypto import DecryptionError
 from app.database import validate_identity
-from app.secrets import SecretNotFoundError
+from app.secrets import SecretNotFoundError, SecretSizeError
 from app.state import SealedError, VaultState
 
 
@@ -89,6 +89,8 @@ def create_app(
                 return JSONResponse({"detail": "Secret not found"}, 404, headers)
             except SealedError:
                 return JSONResponse({"detail": "Vault is closed"}, 503, headers)
+            except SecretSizeError:
+                return JSONResponse({"detail": "Secret exceeds the delivery limit"}, 409, headers)
             except (sqlite3.Error, DecryptionError, ValueError, TypeError):
                 return JSONResponse({"detail": "Secret unavailable"}, 500, headers)
 

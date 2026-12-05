@@ -1,5 +1,5 @@
 **
 !Dockerfile.manager
-!requirements.txt
+!requirements-manager.txt
 !app/
 !app/*.py

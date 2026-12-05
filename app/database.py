@@ -2,7 +2,7 @@
 import re
 import sqlite3
 
-from contextlib import closing
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -41,8 +41,15 @@ def validate_identity(name: str, version: int) -> None:
         raise ValueError("Version must be positive")
 
 
-def init_db(db_path: str | Path) -> None:
+@contextmanager
+def connect_db(db_path: str | Path):
     with closing(sqlite3.connect(db_path)) as conn:
+        conn.execute("PRAGMA foreign_keys = ON")
+        yield conn
+
+
+def init_db(db_path: str | Path) -> None:
+    with connect_db(db_path) as conn:
         with conn:
             conn.execute("""
                 CREATE TABLE IF NOT EXISTS secret_versions (
@@ -117,7 +124,7 @@ def save_secret(db_path: str | Path, record: SecretRecord) -> None:
         ):
             raise ValueError("Invalid encrypted data")
 
-    with closing(sqlite3.connect(db_path)) as conn:
+    with connect_db(db_path) as conn:
         with conn:
             conn.execute("""
                 INSERT INTO secret_versions (
@@ -161,7 +168,7 @@ def get_secret(
 
     query += " ORDER BY version DESC LIMIT 1"
 
-    with closing(sqlite3.connect(db_path)) as conn:
+    with connect_db(db_path) as conn:
         row = conn.execute(query, params).fetchone()
 
     if row is None:
@@ -206,7 +213,7 @@ def save_vault_metadata(
     ):
         raise ValueError("Invalid verifier data")
 
-    with closing(sqlite3.connect(db_path)) as conn:
+    with connect_db(db_path) as conn:
         with conn:
             conn.execute("""
                 INSERT INTO system_metadata (
@@ -226,7 +233,7 @@ def get_vault_metadata(
     db_path: str | Path
 ) -> VaultMetadata | None:
 
-    with closing(sqlite3.connect(db_path)) as conn:
+    with connect_db(db_path) as conn:
         row = conn.execute("""
             SELECT
                 salt,

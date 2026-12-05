@@ -7,6 +7,7 @@ import stat
 from contextlib import contextmanager, suppress
 
 
+# Must match app.secrets.MAX_SECRET_BYTES.
 MAX_VALUE = 8192
 REQUIRED_MOUNT_OPTIONS = {"nodev", "nosuid", "noexec"}
 

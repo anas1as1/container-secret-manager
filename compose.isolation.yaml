@@ -6,6 +6,12 @@ services:
       context: .
       dockerfile: Dockerfile.manager
     image: csm-isolation-manager
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /run/csm-admin:rw,noexec,nosuid,nodev,size=1m,uid=10001,gid=10001,mode=0700
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
     environment:
       CSM_DB_PATH: /var/lib/csm/secrets.db
       CSM_ADMIN_SOCKET: /run/csm-admin/admin.sock
@@ -21,8 +27,15 @@ services:
       - manager-data:/var/lib/csm
 
   gateway:
-    image: nginx:1.27-alpine
+    image: nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
     entrypoint: ["nginx", "-g", "daemon off;"]
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, KILL, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=1m
+      - /var/cache/nginx:rw,noexec,nosuid,nodev,size=16m
     depends_on:
       manager:
         condition: service_healthy
@@ -38,19 +51,19 @@ services:
         bind:
           create_host_path: false
       - type: bind
-        source: ./local/pki/server/gateway.crt
+        source: ${CSM_PKI_DIR:-./local/pki}/server/gateway.crt
         target: /etc/nginx/pki/gateway.crt
         read_only: true
         bind:
           create_host_path: false
       - type: bind
-        source: ./local/pki/server/gateway.key
+        source: ${CSM_PKI_DIR:-./local/pki}/server/gateway.key
         target: /etc/nginx/pki/gateway.key
         read_only: true
         bind:
           create_host_path: false
       - type: bind
-        source: ./local/pki/ca.crt
+        source: ${CSM_PKI_DIR:-./local/pki}/ca.crt
         target: /etc/nginx/pki/ca.crt
         read_only: true
         bind:

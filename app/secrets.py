@@ -1,11 +1,23 @@
-import sqlite3
-from contextlib import closing
 from dataclasses import dataclass, field
 from functools import wraps
 
 from app.crypto import decrypt_dek, decrypt_secret, encrypt_dek, encrypt_secret, generate_dek
-from app.database import SecretRecord, get_secret, validate_identity
+from app.database import SecretRecord, connect_db, get_secret, validate_identity
 from app.state import VaultState
+
+
+# Must match client.delivery.MAX_VALUE. Six JSON bytes per UTF-8 byte in the
+# worst case still fit both the 64 KiB admin request and client response.
+MAX_SECRET_BYTES = 8192
+
+
+class SecretSizeError(ValueError):
+    pass
+
+
+def validate_value(value: str) -> None:
+    if not isinstance(value, str) or not 1 <= len(value.encode("utf-8")) <= MAX_SECRET_BYTES:
+        raise SecretSizeError("Secret value must contain 1–8192 UTF-8 bytes")
 
 
 class SecretNotFoundError(Exception):
@@ -45,8 +57,9 @@ class SecretService:
     def _write(self, name: str, value: str, *, create: bool) -> SecretMetadata:
         kek = self.vault.require_kek()
         validate_identity(name, 1)
+        validate_value(value)
         # BEGIN IMMEDIATE serializes version selection and insertion across connections.
-        with closing(sqlite3.connect(self.vault.db_path)) as conn:
+        with connect_db(self.vault.db_path) as conn:
             with conn:
                 conn.execute("BEGIN IMMEDIATE")
                 row = conn.execute(
@@ -96,7 +109,7 @@ class SecretService:
     @requires_unsealed
     def list_metadata(self) -> list[SecretMetadata]:
         self.vault.require_kek()
-        with closing(sqlite3.connect(self.vault.db_path)) as conn:
+        with connect_db(self.vault.db_path) as conn:
             rows = conn.execute("""
                 SELECT s.name, s.version, s.created_at
                 FROM secret_versions AS s
@@ -111,7 +124,7 @@ class SecretService:
     def delete(self, name: str) -> None:
         self.vault.require_kek()
         validate_identity(name, 1)
-        with closing(sqlite3.connect(self.vault.db_path)) as conn:
+        with connect_db(self.vault.db_path) as conn:
             with conn:
                 cursor = conn.execute("DELETE FROM secret_versions WHERE name = ?", (name,))
                 if cursor.rowcount == 0:

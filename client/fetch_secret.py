@@ -56,6 +56,8 @@ class Config:
             for timeout in (config.connect_timeout, config.read_timeout)
         )):
             raise DeliveryError("Настрой от 1 до 3 попыток и тайм-ауты от 0 до 30 секунд.")
+        if os.getenv("CSM_POSTGRES_HOST") and (config.name, config.destination) != (cls.name, cls.destination):
+            raise DeliveryError("Для PostgreSQL требуется DB_PASSWORD в /run/secrets/db_password.")
         return config
 
 

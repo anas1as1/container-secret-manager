@@ -12,16 +12,34 @@ x-client: &client
   tmpfs:
     - "/run/secrets:rw,noexec,nosuid,nodev,size=128k,uid=${CSM_CLIENT_UID:-1000},gid=${CSM_CLIENT_GID:-1000},mode=0700"
 
+x-pki: &pki
+  type: bind
+  read_only: true
+  bind:
+    create_host_path: false
+x-ca: &ca
+  <<: *pki
+  source: ${CSM_PKI_DIR:-./local/pki}/ca.crt
+  target: /pki/ca.crt
+
 services:
   authorized-client:
     <<: *client
     volumes:
-      - ./local/pki/ca.crt:/pki/ca.crt:ro
-      - ./local/pki/clients/shop-client/shop-client.crt:/pki/client.crt:ro
-      - ./local/pki/clients/shop-client/shop-client.key:/pki/client.key:ro
+      - *ca
+      - <<: *pki
+        source: ${CSM_PKI_DIR:-./local/pki}/clients/shop-client/shop-client.crt
+        target: /pki/client.crt
+      - <<: *pki
+        source: ${CSM_PKI_DIR:-./local/pki}/clients/shop-client/shop-client.key
+        target: /pki/client.key
   unauthorized-client:
     <<: *client
     volumes:
-      - ./local/pki/ca.crt:/pki/ca.crt:ro
-      - ./local/pki/clients/other-client/other-client.crt:/pki/client.crt:ro
-      - ./local/pki/clients/other-client/other-client.key:/pki/client.key:ro
+      - *ca
+      - <<: *pki
+        source: ${CSM_PKI_DIR:-./local/pki}/clients/other-client/other-client.crt
+        target: /pki/client.crt
+      - <<: *pki
+        source: ${CSM_PKI_DIR:-./local/pki}/clients/other-client/other-client.key
+        target: /pki/client.key

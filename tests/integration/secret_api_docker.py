@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[2] if len(sys.argv) == 1 else Path.cwd()
 SECRET_PATH = "/v1/secrets/DB_PASSWORD"
 DB_PATH = "/tmp/csm-isolation/secrets.db"
 MANAGER_IMAGE = "csm-isolation-manager"
-GATEWAY_IMAGE = "nginx:1.27-alpine"
+GATEWAY_IMAGE = "nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10"
 PROJECT = "csm-api-test"
 COMPOSE = ("docker", "compose", "-p", PROJECT, "-f", "compose.isolation.yaml",
            "-f", "tests/integration/compose.secret-api.yaml")
@@ -189,7 +189,7 @@ def audit_and_leaks(manager, gateway, marker):
     require(marker not in json.dumps(rows).encode(), "Marker found in audit")
     print("I: one allowed and three denied reads audited; TLS rejections did not reach Manager")
 
-    db_files = command("docker", "cp", f"{manager}:/tmp/csm-isolation/.", "-")
+    db_files = command("docker", "exec", manager, "tar", "-cf", "-", "-C", "/tmp/csm-isolation", ".")
     require(marker not in db_files, "Marker found in SQLite files")
     for container in (manager, gateway):
         require(marker not in command("docker", "inspect", container), "Marker found in container metadata")

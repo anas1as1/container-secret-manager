@@ -1,6 +1,10 @@
-fastapi==0.165.0
-uvicorn==0.54.0
-cryptography==50.0.2
+-r requirements-manager.txt
+-r client/requirements.txt
 pytest==9.2.0
 httpx==0.28.1
-psycopg[binary]==3.3.9
+certifi==2026.11.20
+httpcore==1.0.9
+iniconfig==2.3.1
+packaging==26.3
+pluggy==1.7.0
+Pygments==2.21.0

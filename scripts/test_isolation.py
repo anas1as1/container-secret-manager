@@ -4,6 +4,7 @@
 import errno
 import http.client
 import json
+import os
 from pathlib import Path
 import socket
 import ssl
@@ -13,8 +14,10 @@ import tempfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PKI = ROOT / "local/pki"
-COMPOSE = ("docker", "compose", "-f", "compose.isolation.yaml")
+PKI = Path(os.environ.get("CSM_PKI_DIR", ROOT / "local/pki"))
+PROJECT = os.getenv("CSM_ISOLATION_PROJECT", "csm-isolation")
+COMPOSE = ("docker", "compose", "-p", PROJECT, "-f",
+           os.getenv("CSM_ISOLATION_COMPOSE", "compose.isolation.yaml"))
 DIAGNOSTIC = "/diagnostics/identity"
 
 
@@ -39,7 +42,7 @@ def blocked(host, port):
         return exc.strerror
 
 
-def check_host_backend_http(manager_ip):
+def check_host_backend_http(manager_ip, manager_id):
     connection = http.client.HTTPConnection(manager_ip, 8000, timeout=4)
     try:
         connection.connect()
@@ -51,11 +54,19 @@ def check_host_backend_http(manager_ip):
         return exc.strerror
 
     try:
+        # WSL2 can report a connected socket before the destination sees a session.
+        listener = socket.inet_aton(manager_ip)[::-1].hex().upper() + ":1F40"
+        table = command("docker", "exec", manager_id, "cat", "/proc/net/tcp")
+        established = any(
+            cols[1] == listener and cols[3] == "01"
+            for line in table.splitlines()[1:] if (cols := line.split())
+        )
         connection.request("GET", "/health/live")
         response = connection.getresponse()
         raise RuntimeError(f"Backend responded directly to host with HTTP {response.status}")
     except (TimeoutError, ConnectionError) as exc:
-        return f"TCP connected, no HTTP response ({type(exc).__name__})"
+        return (f"host TCP reported connected, Manager saw established={established}, "
+                f"no HTTP response ({type(exc).__name__})")
     finally:
         connection.close()
 
@@ -103,7 +114,7 @@ def frontend_client(scenario, manager_ip):
             print("G: admin and documentation routes returned HTTP 404")
     else:
         # This NGINX configuration can reject a client certificate at the HTTP layer.
-        status, body = request(context)
+        status, body = request(context, "/v1/secrets/DB_PASSWORD")
         expected = (b"No required SSL certificate was sent" if scenario == "no-certificate"
                     else b"The SSL certificate error")
         require(status == 400 and expected in body, f"Unexpected {scenario} response: {status}")
@@ -125,8 +136,8 @@ def run_client(frontend, manager_ip, scenario, cert=None, key=None):
                     scenario, manager_ip], cwd=ROOT, check=True)
 
 
-def check_images():
-    for image in ("csm-isolation-manager", "nginx:1.27-alpine"):
+def check_images(*images):
+    for image in images:
         config = inspect("image", image)["Config"]
         require(not any(
             name.partition("=")[0].endswith(("PASSWORD", "PASSPHRASE", "TOKEN"))
@@ -148,8 +159,8 @@ def host_checks():
     manager_id = command(*COMPOSE, "ps", "-q", "manager")
     gateway = inspect("container", gateway_id)
     manager = inspect("container", manager_id)
-    frontend = "csm-isolation_frontend"
-    backend = "csm-isolation_backend"
+    frontend = f"{PROJECT}_frontend"
+    backend = f"{PROJECT}_backend"
     require(set(gateway["NetworkSettings"]["Networks"]) == {frontend, backend},
             "Gateway must be attached only to frontend and backend")
     require(set(manager["NetworkSettings"]["Networks"]) == {backend},
@@ -171,7 +182,7 @@ def host_checks():
     require(not manager["HostConfig"]["PortBindings"], "Manager has a published port")
     require(not gateway["HostConfig"]["PortBindings"], "Gateway has a published port")
     print(f"E: no Manager port mappings; host localhost:8000 blocked ({blocked('127.0.0.1', 8000)}); "
-          f"host direct backend probe: {check_host_backend_http(manager_ip)}")
+          f"host direct backend probe: {check_host_backend_http(manager_ip, manager_id)}")
 
     mounts = {mount["Destination"]: mount["RW"] for mount in gateway["Mounts"]}
     require(mounts == dict.fromkeys((
@@ -179,7 +190,7 @@ def host_checks():
         "/etc/nginx/pki/gateway.key", "/etc/nginx/pki/ca.crt",
     ), False), "Unexpected or writable Gateway mounts")
     subprocess.run([*COMPOSE, "exec", "-T", "gateway", "nginx", "-t"], cwd=ROOT, check=True)
-    check_images()
+    check_images(manager["Image"], gateway["Image"])
 
     for identity in ("shop-client", "other-client"):
         directory = PKI / "clients" / identity

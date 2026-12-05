@@ -1,0 +1,45 @@
+# Use on top of compose.isolation.yaml and compose.client.yaml.
+services:
+  postgres-demo:
+    image: postgres:16.16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
+    user: postgres
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    entrypoint: ["/bin/sh", "/etc/csm-postgres/start.sh"]
+    environment:
+      PGDATA: /var/lib/postgresql/data/pgdata
+    networks: [database]
+    volumes:
+      - postgres-demo-data:/var/lib/postgresql/data
+      - ./postgres/start.sh:/etc/csm-postgres/start.sh:ro
+      - ./postgres/pg_hba.conf:/etc/csm-postgres/pg_hba.conf:ro
+      - ./postgres/initial-password.psql:/etc/csm-postgres/initial-password.psql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "/var/run/postgresql", "-U", "postgres", "-d", "postgres"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+
+  authorized-client:
+    profiles: [demo]
+    environment:
+      CSM_POSTGRES_HOST: postgres-demo
+    networks: [frontend, database]
+    depends_on:
+      gateway:
+        condition: service_started
+      postgres-demo:
+        condition: service_healthy
+
+  unauthorized-client:
+    profiles: [demo]
+
+networks:
+  database:
+    driver: bridge
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+
+volumes:
+  postgres-demo-data:

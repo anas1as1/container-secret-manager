@@ -2,10 +2,8 @@
 
 import re
 import sqlite3
-from contextlib import closing
-
-from app.database import validate_identity
-from app.secrets import SecretNotFoundError, SecretService, SecretValue
+from app.database import connect_db, validate_identity
+from app.secrets import SecretNotFoundError, SecretService, SecretSizeError, SecretValue, validate_value
 from app.state import SealedError, VaultState
 
 
@@ -36,7 +34,7 @@ class AccessService:
     def register_service(self, service_id: str) -> None:
         with self.vault.secret_operation():
             _validate_service_id(service_id)
-            with closing(sqlite3.connect(self.vault.db_path)) as conn:
+            with connect_db(self.vault.db_path) as conn:
                 with conn:
                     conn.execute("INSERT INTO services (service_id) VALUES (?)", (service_id,))
 
@@ -44,7 +42,7 @@ class AccessService:
         with self.vault.secret_operation():
             _validate_service_id(service_id)
             validate_identity(secret_name, 1)
-            with closing(sqlite3.connect(self.vault.db_path)) as conn:
+            with connect_db(self.vault.db_path) as conn:
                 with conn:
                     conn.execute("BEGIN IMMEDIATE")
                     service = conn.execute(
@@ -64,7 +62,7 @@ class AccessService:
         with self.vault.secret_operation():
             _validate_service_id(service_id)
             validate_identity(secret_name, 1)
-            with closing(sqlite3.connect(self.vault.db_path)) as conn, conn:
+            with connect_db(self.vault.db_path) as conn, conn:
                 deleted = conn.execute(
                     "DELETE FROM access_policies WHERE service_id = ? AND secret_name = ? AND action = 'read'",
                     (service_id, secret_name),
@@ -73,7 +71,7 @@ class AccessService:
                     raise LookupError("Policy not found")
 
     def _list(self, sql, params=()):
-        with closing(sqlite3.connect(self.vault.db_path)) as conn:
+        with connect_db(self.vault.db_path) as conn:
             conn.row_factory = sqlite3.Row
             return [dict(row) for row in conn.execute(sql, params)]
 
@@ -95,7 +93,7 @@ class AccessService:
 
     def _audit(self, service_id: str, name: str, request_id: str,
                result: str, reason: str) -> None:
-        with closing(sqlite3.connect(self.vault.db_path)) as conn:
+        with connect_db(self.vault.db_path) as conn:
             with conn:
                 conn.execute(
                     "INSERT INTO audit_log "
@@ -117,7 +115,7 @@ class AccessService:
         _validate_request_id(request_id)
         try:
             with self.vault.secret_operation():
-                with closing(sqlite3.connect(self.vault.db_path)) as conn:
+                with connect_db(self.vault.db_path) as conn:
                     registered = conn.execute(
                         "SELECT 1 FROM services WHERE service_id = ?", (service_id,)
                     ).fetchone()
@@ -131,8 +129,12 @@ class AccessService:
                     raise AccessDeniedError("Access denied")
                 try:
                     secret = self.secrets.get_versioned(name)
+                    validate_value(secret.value)
                 except SecretNotFoundError:
                     self._audit(service_id, name, request_id, "error", "not_found")
+                    raise
+                except SecretSizeError:
+                    self._audit(service_id, name, request_id, "error", "size_limit")
                     raise
                 except Exception:
                     self._audit(service_id, name, request_id, "error", "read_failed")

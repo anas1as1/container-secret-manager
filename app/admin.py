@@ -12,7 +12,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from app.access import AccessService
-from app.secrets import SecretAlreadyExistsError, SecretNotFoundError
+from app.secrets import SecretAlreadyExistsError, SecretNotFoundError, SecretSizeError
 from app.state import (
     AlreadyInitializedError, AlreadyUnsealedError, AuthenticationError,
     NotInitializedError, SealedError,
@@ -76,7 +76,7 @@ class AdminCommands:
             if field == "confirm":
                 if request[field] is not True:
                     raise ValueError
-            elif type(request[field]) is not str or not request[field]:
+            elif type(request[field]) is not str or (field != "value" and not request[field]):
                 raise ValueError
         result = handler(*(request[field] for field in fields))
         if op in {"secret.create", "secret.update"}:
@@ -114,6 +114,8 @@ class AdminCommands:
             return fail("vault_closed")
         except (SecretNotFoundError, LookupError):
             return fail("not_found")
+        except SecretSizeError:
+            return fail("invalid_secret_size")
         except sqlite3.Error:
             return fail("storage_unavailable")
         except (TypeError, ValueError):

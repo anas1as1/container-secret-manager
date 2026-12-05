@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 
 from admin_cli_docker import CONFIRM_PASSWORD, CONFIRM_VALUE, PASSWORD, VALUE, interactive
-from secret_api_docker import ROOT, check_images, client as probe_gateway, require
+from secret_api_docker import GATEWAY_IMAGE, ROOT, check_images, client as probe_gateway, require
 
 
 PROJECT = "csm-delivery-test"
@@ -197,7 +197,7 @@ def check_leaks(markers, container_details):
                 while chunk := archive.read(1024 * 1024):
                     no_markers(tail + chunk, markers, "client writable layer and files")
                     tail = chunk[-(max(map(len, markers)) - 1):]
-    check_images(*markers, images=("csm-isolation-manager", "nginx:1.27-alpine", CLIENT_IMAGE))
+    check_images(*markers, images=("csm-isolation-manager", GATEWAY_IMAGE, CLIENT_IMAGE))
     print("J: controls absent from checked SQLite, logs, inspect, args, image layers and exported files")
 
 
