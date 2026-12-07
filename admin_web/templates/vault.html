@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "components.html" import icon, token, state_badge %}
+{% block subtitle %}<p>Инициализация, разблокировка и блокировка Manager.</p>{% endblock %}
+{% block content %}
+<section class="panel vault-panel">
+  <div class="panel-heading"><h2>{{ status_names[status] }}</h2>{{ state_badge(status) }}</div>
+  <div class="panel-body">
+  {% if status == "UNINITIALIZED" %}
+    <p>Задай мастер-пароль для получения ключа хранилища. После Initialize Manager останется в состоянии SEALED.</p>
+    <div class="banner warn">{{ icon("warning") }} Если потерять мастер-пароль, восстановить доступ к зашифрованным данным не получится.</div>
+    <form action="/vault/initialize" method="post" class="form-stack vault-form">{{ token(csrf) }}
+      <label>Мастер-пароль<input name="password" type="password" required minlength="12" autocomplete="new-password"></label>
+      <label>Повтори мастер-пароль<input name="confirmation" type="password" required minlength="12" autocomplete="new-password"></label>
+      <div><button class="button primary" type="submit">Initialize</button></div>
+    </form>
+  {% elif status == "SEALED" %}
+    <p>Для новой выдачи секретов введи мастер-пароль Manager.</p>
+    <form action="/vault/unseal" method="post" class="form-stack vault-form">{{ token(csrf) }}
+      <label>Мастер-пароль<input name="password" type="password" required autocomplete="off"></label>
+      <div><button class="button primary" type="submit">{{ icon("unlock", "18") }} Unseal</button></div>
+    </form>
+  {% elif status == "UNSEALED" %}
+    <p>Manager готов выдавать секреты в соответствии с политиками доступа.</p>
+    <form action="/vault/seal" method="post" class="form-stack vault-form">{{ token(csrf) }}
+      <div class="banner warn">{{ icon("warning") }} Seal прекратит новую выдачу. Уже доставленные файлы сохранятся у клиентов.</div>
+      <label class="checkbox"><input type="checkbox" name="confirm" value="yes" required> Подтверждаю блокировку</label>
+      <div><button class="button danger" type="submit">{{ icon("lock", "18") }} Seal</button></div>
+    </form>
+  {% else %}
+    <p>Проверь контейнер Manager и обнови страницу.</p><a class="button secondary" href="/vault">Обновить состояние</a>
+  {% endif %}
+  </div>
+</section>
+{% endblock %}

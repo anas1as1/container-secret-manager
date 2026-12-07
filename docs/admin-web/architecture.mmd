@@ -1,0 +1,37 @@
+---
+config:
+  theme: base
+  themeVariables:
+    background: "#ffffff"
+    primaryColor: "#ffffff"
+    primaryBorderColor: "#242424"
+    primaryTextColor: "#111111"
+    lineColor: "#303030"
+    clusterBkg: "#f7f7f7"
+    clusterBorder: "#303030"
+    fontFamily: "Arial, DejaVu Sans, sans-serif"
+  flowchart:
+    htmlLabels: false
+---
+flowchart TB
+    Browser["Браузер администратора"]
+    Panel["admin-web<br/>HTTPS, вход, сессия, CSRF"]
+    Creds[("Отдельный том<br/>верификатор 0600")]
+    Socket["Общий tmpfs<br/>Unix-сокет 0600, UID 10001"]
+    CLI["Локальный CLI<br/>docker compose exec manager"]
+    Manager["FastAPI Manager<br/>ACL, ключи и аудит"]
+    SQLite[("Постоянный том SQLite")]
+    Gateway["NGINX Gateway<br/>клиентский mTLS"]
+    Shop["authorized-client<br/>tmpfs"]
+    Other["unauthorized-client<br/>403"]
+    Postgres["PostgreSQL<br/>постоянный том"]
+    Browser <-->|"HTTPS · 127.0.0.1:8444"| Panel
+    Panel --> Creds
+    Panel <-->|"SO_PEERCRED"| Socket
+    CLI <--> Socket
+    Socket <--> Manager
+    Manager <--> SQLite
+    Gateway <-->|"backend · HTTP"| Manager
+    Gateway <-->|"frontend · mTLS"| Shop
+    Gateway <-->|"frontend · mTLS"| Other
+    Shop <-->|"database · SCRAM"| Postgres

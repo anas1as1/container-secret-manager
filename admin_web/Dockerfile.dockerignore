@@ -1,0 +1,16 @@
+**
+!admin_web/
+!admin_web/Dockerfile
+!admin_web/requirements.txt
+!admin_web/*.py
+!admin_web/templates/
+!admin_web/templates/*.html
+!admin_web/static/
+!admin_web/static/css/
+!admin_web/static/css/*.css
+!admin_web/static/js/
+!admin_web/static/js/*.js
+!admin_web/static/icons/
+!admin_web/static/icons/*.svg
+!app/
+!app/admin_protocol.py

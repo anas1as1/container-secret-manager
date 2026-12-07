@@ -6,12 +6,12 @@ import os
 import socket
 import sqlite3
 import stat
-import struct
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
 
 from app.access import AccessService
+from app.admin_protocol import MAX_REQUEST, MAX_RESPONSE, SOCKET_PATH, frame, peer_uid
 from app.secrets import SecretAlreadyExistsError, SecretNotFoundError, SecretSizeError
 from app.state import (
     AlreadyInitializedError, AlreadyUnsealedError, AuthenticationError,
@@ -19,24 +19,11 @@ from app.state import (
 )
 
 
-SOCKET_PATH = "/run/csm-admin/admin.sock"
-MAX_REQUEST = 64 * 1024
-MAX_RESPONSE = 256 * 1024
 IO_TIMEOUT = 5
 
 
 def fail(code):
     return {"ok": False, "error": code}
-
-
-def frame(message):
-    return json.dumps(message, ensure_ascii=False, separators=(",", ":")).encode() + b"\n"
-
-
-def peer_uid(sock):
-    credential = struct.Struct("3i")
-    _, uid, _ = credential.unpack(sock.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, credential.size))
-    return uid
 
 
 class AdminCommands:

@@ -1,0 +1,70 @@
+[api]
+elapsed_seconds=45.371
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+A: authorized client got the correct value and version over mTLS, with no-store
+B, C, F, J: denied by ACL, header spoofing ineffective, Manager unreachable, admin closed
+D, E: missing and untrusted certificates both rejected by NGINX
+I: one allowed and three denied reads audited; TLS rejections did not reach Manager
+H: marker absent from SQLite files, container logs and inspect (including environment)
+H: marker absent from 17 image layers and image configurations
+G: trusted client got HTTP 503 with the vault sealed
+
+[admin]
+elapsed_seconds=85.093
+A: ordinary Manager connected over UDS on a fresh volume
+B: initialized once and refused reinitialization
+C, N: hidden interactive input and live Unseal through the actual CLI
+D: secret created, metadata has no value
+E: both services registered, only shop-client has a policy
+F, K: shop-client gets 200; other-client gets 403, including spoofing; admin paths closed
+G: revoke and grant immediately changed access
+H: update returned the new value and version 2
+I: same process refused while sealed and resumed after Unseal
+J: container replaced, data/policy/audit preserved, manual Unseal required
+K: private UDS and data modes/owner verified, foreign UID refused, no admin TCP port
+H: marker absent from 17 image layers and image configurations
+L: password and test values absent from SQLite, logs, inspect, process args/ENV and files
+M: cancellation preserved the secret; confirmation deleted it and its policy
+
+[delivery]
+elapsed_seconds=91.531
+A: HTTP 200, correct value and version 1 read from tmpfs by the demo
+B: HTTP 403, no file and no demo for other-client
+C–D: separate tmpfs, nosuid/nodev/noexec, file 0600 and foreign UID denied
+E: restart without fetching cleared tmpfs; explicit new delivery succeeded
+F: 503 with no delivery while SEALED; delivery resumed after Unseal
+G: revoke refused a fresh delivery, kept the old file and did not start the demo
+H: version 2 delivered into a new inode with the expected value
+I: no certificate, untrusted client or server CA, and wrong hostname all refused
+K: both clients isolated from Manager DNS/IP and its administrative interface
+H: marker absent from 20 image layers and image configurations
+J: controls absent from checked SQLite, logs, inspect, args, image layers and exported files
+L: allowed/denied requests audited; both default Docker commands behaved as expected
+
+[postgres]
+elapsed_seconds=158.351
+B: the project scripts created a new test CA and all three certificates.
+1–2: authorized SELECT 1 succeeded; unauthorized got 403 without creating a file.
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+shop-client: HTTP 200, identity matches certificate
+other-client: HTTP 200, identity matches certificate
+C: single and conflicting identity headers discarded
+D: frontend could not resolve manager; direct TCP <IP Manager>:8000 blocked (Network is unreachable)
+G: admin and documentation routes returned HTTP 404
+F: no-certificate rejected with HTTP 400 (No required SSL certificate was sent)
+F: untrusted-certificate rejected with HTTP 400 (The SSL certificate error)
+H: frontend gateway only before probes; backend gateway + healthy manager (172.30.249.1)
+E: no Manager port mappings; host localhost:8000 blocked (Connection refused); host direct backend probe: host TCP reported connected, Manager saw established=False, no HTTP response (TimeoutError)
+Image sha256:006ae5b3c84d23c78b4d9c144436e644265b65e1b9e08b3fdaa58c798867c0df: no local database or PKI key files found
+Image sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10: no local database or PKI key files found
+E/F: wrong trust and hostname failed TLS; client headers did not change the ACL denial.
+3: PostgreSQL rejected the incorrect password after a successful CSM read.
+4: sealed Manager refused delivery and no file was created.
+7: Manager and socket isolated; only the authorized client shares the database network.
+J: active random markers absent from tracked Git files.
+H: marker absent from 33 image layers and image configurations
+5–6: checked volume/image/runtime artifacts; SCRAM verifier present, no plaintext found.
+8: both volumes survived replacement; manual Unseal restored the same SQL connection.
+
+api=0 admin=0 delivery=0
+postgres=0

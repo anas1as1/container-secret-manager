@@ -1,0 +1,8 @@
+name: csm-isolation
+
+include:
+  - path:
+      - compose.isolation.yaml
+      - compose.client.yaml
+      - compose.postgres.yaml
+      - compose.admin-services.yaml

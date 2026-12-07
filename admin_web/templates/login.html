@@ -1,0 +1,20 @@
+{% from "components.html" import icon, token %}
+<!doctype html>
+<html lang="ru">
+<head><title>Вход · Container Secret Manager</title>{% include "head.html" %}</head>
+<body class="login-layout">
+<main class="panel login-panel">
+  <span class="mark login-mark">{{ icon("brand", "28") }}</span>
+  <h1>Container Secret Manager</h1>
+  <p class="muted">Вход в административную панель</p>
+  {% if error %}<div class="banner error" role="alert">{{ icon("warning") }} {{ error }}</div>{% endif %}
+  {% if not ready %}<div class="banner warn" role="status">Учётная запись ещё не создана. Выполни локальную команду настройки из инструкции.</div>{% endif %}
+  <form method="post" action="/login" class="form-stack">
+    {{ token(csrf) }}
+    <label>Имя администратора<input name="username" value="admin" required autocomplete="username" maxlength="64"></label>
+    <label>Пароль<input type="password" name="password" required autocomplete="current-password"></label>
+    <button class="button primary wide" type="submit" {% if not ready %}disabled{% endif %}>Войти {{ icon("arrow", "16") }}</button>
+  </form>
+</main>
+</body>
+</html>

@@ -1,0 +1,7 @@
+B: the project scripts created a new test CA and all three certificates.
+W01, W02, W04–W14 PASS: real Manager, ACL, audit and PostgreSQL SELECT 1.
+Windows Edge PASS: CA verified, login, routes, confirmation, errors, 1440/420px, zero JS exceptions.
+S09–S11 PASS: socket, the client Gateway and loopback ingress are isolated.
+S12 PASS: admin SANs verified; wrong hostname and untrusted CA rejected.
+W15 PASS: outage and restarted Manager state are visible.
+W03 and S01–S03, S07–S08, S13–S15 PASS: authorization, CSRF, safe output and session revocation.

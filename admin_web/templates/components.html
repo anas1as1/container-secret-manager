@@ -1,0 +1,33 @@
+{% macro icon(name, size="20") -%}
+<svg class="icon" width="{{ size }}" height="{{ size }}" aria-hidden="true"><use href="/static/icons/panel.svg#{{ name }}"></use></svg>
+{%- endmacro %}
+
+{% macro token(csrf) -%}
+<input type="hidden" name="csrf" value="{{ csrf }}">
+{%- endmacro %}
+
+{% macro state_badge(status) -%}
+<span class="badge state-{{ status|lower }}"><span class="dot"></span>{{ status if status != "offline" else "Недоступен" }}</span>
+{%- endmacro %}
+
+{% macro audit_table(events, results) %}
+{% if events is none %}
+<div class="empty">{{ icon("list", "26") }}<p>Записи аудита недоступны.</p></div>
+{% elif not events %}
+<div class="empty">{{ icon("list", "26") }}<p>Подходящих событий пока нет.</p></div>
+{% else %}
+<div class="table-wrap">
+  <table class="audit-table">
+    <thead><tr><th>Время UTC</th><th>Service ID</th><th>Секрет</th><th>Действие</th><th>Результат</th><th>Причина</th><th>Request ID</th></tr></thead>
+    <tbody>{% for event in events %}
+    <tr>
+      <td class="nowrap">{{ event.occurred_at|replace("T", " ")|replace("Z", "") }}</td>
+      <td><code>{{ event.service_id }}</code></td><td><code>{{ event.secret_name }}</code></td>
+      <td><code>{{ event.action }}</code></td>
+      <td><span class="badge outcome-{{ event.result }}"><span class="dot"></span>{{ results.get(event.result, "Неизвестно") }}</span></td>
+      <td><code>{{ event.reason }}</code></td><td class="request-id"><code>{{ event.request_id }}</code></td>
+    </tr>{% endfor %}</tbody>
+  </table>
+</div>
+{% endif %}
+{% endmacro %}

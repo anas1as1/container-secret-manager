@@ -209,10 +209,10 @@ def verify_storage(manager, gateway, postgres, containers, markers):
     print("5–6: checked volume/image/runtime artifacts; SCRAM verifier present, no plaintext found.")
 
 
-def create_test_pki(directory):
+def create_test_pki(directory, password=None):
     scripts = directory / "scripts"
     scripts.mkdir()
-    password = token_hex(32).encode()
+    password = password if password is not None else token_hex(32).encode()
     pki = directory / "local/pki"
     for script, prompts in (
         ("init_pki.sh", ("Enter PEM pass phrase:", "Verifying - Enter PEM pass phrase:",

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "components.html" import icon, state_badge, audit_table %}
+{% block subtitle %}<p>Состояние хранилища и последние обращения к секретам.</p>{% endblock %}
+{% block heading_action %}<a class="button secondary" href="/vault">{{ icon("vault", "18") }} Управление хранилищем</a>{% endblock %}
+{% block content %}
+<div class="stats">
+  <article class="panel stat"><div class="stat-label">{{ icon("vault") }} Состояние хранилища</div>
+    <div class="stat-value badge-value">{{ state_badge(status) }}</div><p>{{ status_names[status] }}</p></article>
+  {% for title, symbol, records, href in [
+    ("Секреты", "key", secrets, "/secrets"), ("Сервисы", "services", services, "/services"),
+    ("Политики чтения", "shield", policies, "/policies")] %}
+    <a class="panel stat" href="{{ href }}"><div class="stat-label">{{ icon(symbol) }} {{ title }}</div>
+      <div class="stat-value">{{ records|length if records is not none else "—" }}</div>
+      {% if records is none %}<p>Данные недоступны</p>{% endif %}</a>
+  {% endfor %}
+  {% for title, symbol, result, color in [
+    ("Успешные чтения", "check", "allowed", "green"), ("Отказы", "denied", "denied", "amber")] %}
+    <a class="panel stat" href="/audit?result={{ result }}"><div class="stat-label {{ color }}">{{ icon(symbol) }} {{ title }}</div>
+      <div class="stat-value">{{ counts[result] if counts is not none else "—" }}</div>
+      <p>{% if counts is none %}Данные недоступны{% else %}Из {{ events|length }} последних событий{% endif %}</p></a>
+  {% endfor %}
+</div>
+<section class="panel">
+  <div class="panel-heading"><div><h2>Последние события</h2><p>Журнал чтения секретов</p></div>
+    <a class="text-link" href="/audit">Весь журнал {{ icon("arrow", "16") }}</a></div>
+  {{ audit_table(visible_events, results) }}
+</section>
+<section class="panel mechanisms">
+  <h2>Защита стенда</h2>
+  <dl><div><dt>AES-256-GCM</dt><dd>Шифрование значений</dd></div><div><dt>mTLS</dt><dd>Сертификаты клиентов</dd></div>
+    <div><dt>ACL</dt><dd>Разрешения на чтение</dd></div><div><dt>tmpfs</dt><dd>Временная доставка</dd></div></dl>
+</section>
+{% endblock %}

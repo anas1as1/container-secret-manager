@@ -1,0 +1,37 @@
+---
+config:
+  theme: base
+  themeVariables:
+    background: "#ffffff"
+    primaryColor: "#ffffff"
+    primaryBorderColor: "#242424"
+    primaryTextColor: "#111111"
+    actorBkg: "#ffffff"
+    actorBorder: "#242424"
+    lineColor: "#303030"
+    fontFamily: "Arial, DejaVu Sans, sans-serif"
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    participant B as Браузер
+    participant W as admin-web
+    participant S as Верификатор / RAM
+    participant M as Manager
+    B->>W: HTTPS GET /login
+    W-->>B: Форма, CSRF и временная cookie
+    B->>W: HTTPS POST /login
+    W->>W: Host, Origin, CSRF и лимит
+    W->>S: Проверка PBKDF2 веб-пароля
+    alt Вход разрешён
+        W->>S: Заменить временную сессию
+        W-->>B: Новая защищённая cookie
+        B->>W: POST действия, cookie и CSRF
+        W->>W: Сессия, Origin и CSRF
+        W->>M: Команда через Unix-сокет
+        Note over W,M: Оба проверяют UID через SO_PEERCRED
+        M-->>W: Результат или метаданные
+        W-->>B: Экранированный HTML после перенаправления
+    else Вход отклонён
+        W-->>B: Безопасное сообщение об ошибке
+    end

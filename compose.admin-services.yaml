@@ -1,0 +1,56 @@
+# Merged by compose.admin.yaml. The standard compose.yaml keeps its private tmpfs.
+services:
+  manager:
+    tmpfs: !override
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
+    volumes:
+      - admin-socket:/run/csm-admin
+
+  admin-web:
+    build:
+      context: .
+      dockerfile: admin_web/Dockerfile
+    image: csm-admin-web
+    user: "10001:10001"
+    group_add: ["${CSM_WEB_TLS_GID:-1000}"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "127.0.0.1:${CSM_WEB_PORT:-8444}:8444"
+    environment:
+      CSM_WEB_PORT: ${CSM_WEB_PORT:-8444}
+    networks: [admin-ingress]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from socket import create_connection; create_connection(('127.0.0.1', 8444), timeout=2).close()"]
+      interval: 2s
+      timeout: 3s
+      retries: 12
+    volumes:
+      - admin-socket:/run/csm-admin:ro
+      - admin-credentials:/var/lib/csm-web
+      - type: bind
+        source: ${CSM_PKI_DIR:-./local/pki}/admin/admin-web.crt
+        target: /tls/admin-web.crt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${CSM_PKI_DIR:-./local/pki}/admin/admin-web.key
+        target: /tls/admin-web.key
+        read_only: true
+        bind:
+          create_host_path: false
+
+networks:
+  admin-ingress:
+    driver: bridge
+
+volumes:
+  admin-socket:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: rw,noexec,nosuid,nodev,size=1m,uid=10001,gid=10001,mode=0700
+  admin-credentials:

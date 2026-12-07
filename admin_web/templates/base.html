@@ -1,0 +1,42 @@
+{% from "components.html" import icon, token, state_badge %}
+<!doctype html>
+<html lang="ru">
+<head>
+  <title>{{ pages[page][1] }} · Container Secret Manager</title>
+  {% include "head.html" %}
+</head>
+<body>
+<a class="skip" href="#content">Перейти к содержимому</a>
+<aside class="sidebar">
+  <a class="brand" href="/" aria-label="Container Secret Manager · Обзор">
+    <span class="mark">{{ icon("brand", "24") }}</span>
+    <span>Container<br><strong>Secret Manager</strong></span>
+  </a>
+  <nav aria-label="Разделы панели">
+    {% for key, link in pages.items() %}
+    <a href="{{ link[0] }}"{% if page == key %} aria-current="page"{% endif %}>{{ icon(link[2]) }}<span>{{ link[1] }}</span></a>
+    {% endfor %}
+  </nav>
+  <div class="sidebar-foot">
+    <div class="account">{{ icon("user") }}<span><strong>admin</strong><small>Администратор</small></span></div>
+    <form method="post" action="/logout">{{ token(csrf) }}
+      <button class="logout" type="submit">{{ icon("logout") }} Выход</button>
+    </form>
+  </div>
+</aside>
+<div class="workspace">
+  <header class="topbar"><span class="breadcrumb">{{ pages[page][1] }}</span>
+    <div class="top-state"><span>Manager</span>{{ state_badge(status) }}</div>
+  </header>
+  <main id="content" class="content">
+    <header class="page-head"><div><h1>{{ pages[page][1] }}</h1>{% block subtitle %}{% endblock %}</div>
+      {% block heading_action %}{% endblock %}
+    </header>
+    {% if status == "offline" %}<div class="banner warn" role="status">{{ icon("warning") }} Manager недоступен. Проверь состояние контейнера.</div>{% endif %}
+    {% if error %}<div class="banner error" role="alert">{{ icon("warning") }} {{ error }}</div>{% endif %}
+    {% if notice %}<div class="banner success" role="status">{{ icon("check") }} {{ notice }}</div>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+</body>
+</html>

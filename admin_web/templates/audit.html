@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "components.html" import icon, audit_table %}
+{% block subtitle %}<p>Журнал выдачи секретов. Фильтры применяются к последним {{ audit_sample }} событиям.</p>{% endblock %}
+{% block content %}
+<section class="panel">
+  <form method="get" action="/audit" class="panel-body inline-form">
+    <label>Результат<select name="result"><option value="">Любой</option>
+      {% for code, label in results.items() %}<option value="{{ code }}"{% if query.result == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></label>
+    <label>Service ID<input name="service" value="{{ query.service }}" maxlength="64" placeholder="Все сервисы"></label>
+    <label>Показать<select name="limit">{% for number in [10, 25, 50, 100] %}
+      <option value="{{ number }}"{% if limit == number %} selected{% endif %}>{{ number }}</option>{% endfor %}</select></label>
+    <button class="button secondary" type="submit">{{ icon("search", "16") }} Применить</button>
+  </form>
+  {{ audit_table(visible_events, results) }}
+</section>
+{% endblock %}

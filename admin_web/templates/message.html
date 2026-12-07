@@ -1,0 +1,11 @@
+{% from "components.html" import icon %}
+<!doctype html>
+<html lang="ru">
+<head><title>Запрос отклонён · Container Secret Manager</title>{% include "head.html" %}</head>
+<body class="login-layout"><main class="panel login-panel">
+  <span class="mark login-mark">{{ icon("warning", "26") }}</span>
+  <h1>Запрос не выполнен</h1>
+  <p class="muted">{{ error }}</p>
+  <a class="button secondary" href="/">Вернуться в панель</a>
+</main></body>
+</html>

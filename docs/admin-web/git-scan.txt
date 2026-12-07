@@ -1,0 +1,9 @@
+Git scan scope: 10 commits, 119 historical path/blob pairs, 89 tracked and 50 nonignored untracked files.
+Gitleaks git: 0 findings
+Gitleaks dir: 1 findings
+  generic-api-key /scan/tree/admin_web/credentials.py 24
+local/pki/ca.key
+.env
+local/diagnostics/test.log
+data/demo/PG_VERSION
+test.sqlite3
